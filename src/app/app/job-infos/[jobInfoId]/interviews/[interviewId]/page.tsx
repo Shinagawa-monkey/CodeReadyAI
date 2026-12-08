@@ -13,11 +13,11 @@ import { Skeleton, SkeletonButton } from "@/components/Skeleton"
 import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { MarkdownRenderer } from "@/components/MarkdownRenderer"
-import { Suspense } from "react"
+import { Suspense, type ReactNode } from "react"
 import { Loader2Icon } from "lucide-react"
-import { CondensedMessages } from "@/services/hume/components/CondensedMessages"
-import { condenseChatMessages } from "@/services/hume/lib/condenseChatMessages"
-import { fetchChatMessages } from "@/services/hume/lib/api"
+import { CondensedMessages } from "@/features/interviews/components/CondensedMessages"
+import { toCondensedMessages } from "@/features/interviews/transcript"
+import { InterviewTranscriptMessage } from "@/drizzle/schema"
 import { ActionButton } from "@/components/ui/action-button"
 import { generateInterviewFeedback } from "@/features/interviews/actions"
 
@@ -52,7 +52,7 @@ export default async function InterviewPage({ params }: { params: Promise<{ jobI
             fallback={<SkeletonButton className="w-32" />}
             result={i =>
               // Feedback
-              i.feedback == null ? (<ActionButton action={generateInterviewFeedback.bind(null, i.id)}>Generate Feedback</ActionButton>) : (
+              i.feedback == null ? (i.transcript == null || i.transcript.length === 0 ? null : <ActionButton action={generateInterviewFeedback.bind(null, i.id)}>Generate Feedback</ActionButton>) : (
                 <Dialog>
                   <DialogTrigger asChild>
                     <Button>View Feedback</Button>
@@ -75,14 +75,26 @@ export default async function InterviewPage({ params }: { params: Promise<{ jobI
 }
 
 
-async function Messages({ interview }: { interview: Promise<{ humeChatId: string | null }> }) {
+async function Messages({ interview }: { interview: Promise<{ humeChatId: string | null, transcript: InterviewTranscriptMessage[] | null }> }) {
   const { user, redirectToSignIn } = await getCurrentUser({ allData: true })
   if (user == null) return redirectToSignIn()
 
-  const { humeChatId } = await interview
-  if (humeChatId == null) return notFound()
+  const { humeChatId, transcript } = await interview
 
-  const condensedMessages = condenseChatMessages(await fetchChatMessages(humeChatId))
+  if (transcript == null) {
+    return (
+      <EmptyMessage>
+        {humeChatId != null
+          ? "This transcript is no longer available. It was stored with our previous voice provider, which has shut down."
+          : "This interview didn't connect, so there is no transcript."}
+      </EmptyMessage>
+    )
+  }
+
+  const condensedMessages = toCondensedMessages(transcript)
+  if (condensedMessages.length === 0) {
+    return <EmptyMessage>Nothing was said during this interview.</EmptyMessage>
+  }
 
   return (
     <CondensedMessages messages={condensedMessages} user={user} className="max-w-5xl mx-auto" />
@@ -105,4 +117,8 @@ async function getInterview(id: string, userId: string) {
   if (interview.jobInfo.userId !== userId) return null
 
   return interview
+}
+
+function EmptyMessage({ children }: { children: ReactNode }) {
+  return <p className="text-center text-muted-foreground py-12">{children}</p>
 }

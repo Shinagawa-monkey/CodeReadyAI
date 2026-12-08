@@ -4,7 +4,7 @@ import {
   QuestionTable,
 } from "@/drizzle/schema"
 import { ModelMessage, streamText, stepCountIs } from "ai"
-import { google } from "./models/google"
+import { GEMINI_MODEL, google } from "./models/google"
 
 export function generateAiQuestion({ jobInfo, previousQuestions, difficulty, onFinish }: {
   jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "description" | "experienceLevel">, previousQuestions: Pick<typeof QuestionTable.$inferSelect,
@@ -19,7 +19,7 @@ export function generateAiQuestion({ jobInfo, previousQuestions, difficulty, onF
   )
 
   return streamText({
-    model: google("gemini-2.5-flash"),
+    model: google(GEMINI_MODEL),
     onFinish: ({ text }) => onFinish(text),
     messages: [
       ...previousMessages,
@@ -58,7 +58,7 @@ export function generateAiQuestionFeedback({
   answer: string
 }) {
   return streamText({
-    model: google("gemini-2.5-flash"),
+    model: google(GEMINI_MODEL),
     prompt: answer,
     stopWhen: stepCountIs(10),
     // experimental_continueSteps: true, // experimental_continueSteps has been removed, Use newer models with higher output token limits instead

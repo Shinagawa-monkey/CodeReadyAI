@@ -29,6 +29,13 @@
       "when": 1765204938128,
       "tag": "0003_goofy_miss_america",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796765600061,
+      "tag": "0004_interview_transcript",
+      "breakpoints": true
     }
   ]
 }

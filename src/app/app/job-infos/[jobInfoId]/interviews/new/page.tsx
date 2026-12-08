@@ -7,9 +7,6 @@ import { Suspense } from "react"
 import { db } from "@/drizzle/db"
 import { and, eq } from "drizzle-orm"
 import { JobInfoTable } from "@/drizzle/schema"
-import { fetchAccessToken } from "hume";
-import { env } from "@/data/env/server"
-import { VoiceProvider } from "@humeai/voice-react";
 import { StartCall } from "./_StartCall";
 import { canCreateInterview } from "@/features/interviews/permissions"
 
@@ -36,16 +33,7 @@ async function SuspendedComponent({ jobInfoId }: { jobInfoId: string }) {
   const jobInfo = await getJobInfo(jobInfoId, userId)
   if (jobInfo == null) return notFound()
 
-  const accessToken = await fetchAccessToken({
-    apiKey: env.HUME_API_KEY,
-    secretKey: env.HUME_SECRET_KEY,
-  });
-
-  return (
-    <VoiceProvider>
-      <StartCall jobInfo={jobInfo} user={user} accessToken={accessToken} />
-    </VoiceProvider>
-  )
+  return <StartCall jobInfo={jobInfo} user={user} />
 }
 
 async function getJobInfo(id: string, userId: string) {

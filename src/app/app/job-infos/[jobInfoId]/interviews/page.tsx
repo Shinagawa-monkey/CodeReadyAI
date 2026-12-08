@@ -3,7 +3,7 @@ import { Suspense } from "react"
 import { Loader2Icon, PlusIcon, ArrowRightIcon } from "lucide-react"
 import { cacheTag } from "next/dist/server/use-cache/cache-tag"
 import { db } from "@/drizzle/db"
-import { and, desc, eq, isNotNull } from "drizzle-orm"
+import { and, desc, eq, isNotNull, or } from "drizzle-orm"
 import { InterviewTable } from "@/drizzle/schema"
 import { getInterviewJobInfoTag } from "@/features/interviews/dataCache"
 import { getCurrentUser } from "@/services/clerk/lib/getCurrentUser"
@@ -87,7 +87,11 @@ async function getInterviews(jobInfoId: string, userId: string) {
   cacheTag(getJobInfoIdTag(jobInfoId)) // if user changes job info id - rerun the query
 
   const data = await db.query.InterviewTable.findMany({
-    where: and(eq(InterviewTable.jobInfoId, jobInfoId), isNotNull(InterviewTable.humeChatId)), // when I create new chat using hume library I set newchatId to the chat user just created, when user has no chat yet app creates a new interview with chat completely blank so I if user created an interview and hasn't started it yet  my app doesn't query for it
+    where: and(
+      eq(InterviewTable.jobInfoId, jobInfoId),
+      // hide interviews whose call never connected (no transcript); old Hume interviews only have humeChatId
+      or(isNotNull(InterviewTable.transcript), isNotNull(InterviewTable.humeChatId))
+    ),
     with: { jobInfo: { columns: { userId: true } } },
     orderBy: desc(InterviewTable.updatedAt),
   })

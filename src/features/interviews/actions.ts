@@ -13,6 +13,10 @@ import { PLAN_LIMIT_MESSAGE, RATE_LIMIT_MESSAGE } from "@/lib/errorToast"
 import arcjet, { tokenBucket, request } from "@arcjet/next"
 import { env } from "@/data/env/server"
 import { generateAiInterviewFeedback } from "@/services/ai/interviews"
+import { createInterviewToken } from "@/services/geminiLive/token"
+import { durationSchema, transcriptSchema } from "./transcript"
+import { InterviewTranscriptMessage } from "@/drizzle/schema"
+import z from "zod"
 
 
 const aj = arcjet({
@@ -28,9 +32,9 @@ const aj = arcjet({
   ]
 }) // not the best practice to run arcjet on every request - used in middleware for every request and here for interview creation, but not a lot of interviews will be created so it's ok
 
-export async function createInterview({ jobInfoId }: { jobInfoId: string }): Promise<{ error: true; message: string } | { error: false; id: string }> {
-  const { userId } = await getCurrentUser()
-  if (userId == null) {
+export async function createInterview({ jobInfoId }: { jobInfoId: string }): Promise<{ error: true; message: string } | { error: false; id: string; token: string }> {
+  const { userId, user } = await getCurrentUser({ allData: true })
+  if (userId == null || user == null) {
     return {
       error: true,
       message: "You don't have permission to do this",
@@ -64,13 +68,38 @@ export async function createInterview({ jobInfoId }: { jobInfoId: string }): Pro
     }
   }
 
+  // Short-lived token the browser uses to talk to Gemini Live
+  let token: string
+  try {
+    token = await createInterviewToken({ jobInfo, userName: user.name })
+  } catch (error) {
+    console.error("Failed to create Gemini Live token", error)
+    return {
+      error: true,
+      message: "Couldn't reach the AI interviewer. Please try again later.",
+    }
+  }
+
   // Create interview in the db
   const interview = await insertInterview({ jobInfoId, duration: "00:00:00" })
 
-  return { error: false, id: interview.id }
+  return { error: false, id: interview.id, token }
 }
 
-export async function updateInterview(id: string, data: { humeChatId?: string, duration?: string }) {
+const updateInterviewSchema = z.object({
+  transcript: transcriptSchema.optional(),
+  duration: durationSchema.optional(),
+})
+
+export async function updateInterview(id: string, unsafeData: { transcript?: InterviewTranscriptMessage[], duration?: string }) {
+  const { success, data } = updateInterviewSchema.safeParse(unsafeData)
+  if (!success) {
+    return {
+      error: true,
+      message: "Invalid interview data",
+    }
+  }
+
   const { userId } = await getCurrentUser()
   if (userId == null) {
     return {
@@ -109,14 +138,14 @@ export async function generateInterviewFeedback(interviewId: string) {
     }
   }
 
-  if (interview.humeChatId == null) {
+  if (interview.transcript == null || interview.transcript.length === 0) {
     return {
       error: true,
-      message: "Interview has not been completed yet",
+      message: "This interview has no transcript to give feedback on",
     }
   }
 
-  const feedback = await generateAiInterviewFeedback({ humeChatId: interview.humeChatId, jobInfo: interview.jobInfo, userName: user.name })
+  const feedback = await generateAiInterviewFeedback({ transcript: interview.transcript, jobInfo: interview.jobInfo, userName: user.name })
 
   if (feedback == null) {
     return {

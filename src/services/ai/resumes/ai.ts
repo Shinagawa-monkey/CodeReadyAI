@@ -1,11 +1,28 @@
 import { JobInfoTable } from "@/drizzle/schema"
 import { streamObject } from "ai"
-import { google } from "../models/google"
+import { GEMINI_MODEL, google } from "../models/google"
 import { aiAnalyzeSchema } from "./schemas"
 
-export async function analyzeResumeForJob({ resumeFile, jobInfo }: { resumeFile: File, jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "experienceLevel" | "description"> }) {
+export async function analyzeResumeForJob({
+  resumeFile,
+  jobInfo,
+  onFailure,
+}: {
+  resumeFile: File
+  jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "experienceLevel" | "description">
+  onFailure?: () => void | Promise<void>
+}) {
   return streamObject({
-    model: google("gemini-2.5-flash"),
+    model: google(GEMINI_MODEL),
+    // The stream fails after the response has started, so tell the caller
+    onError: async ({ error }) => {
+      console.error("Resume analysis failed", error)
+      await onFailure?.()
+    },
+    onFinish: async ({ object }) => {
+      // The model answered, but not with a valid analysis
+      if (object == null) await onFailure?.()
+    },
     schema: aiAnalyzeSchema,
     messages: [ // I'll pass along the resume file and it requires me to use a messages syntax rather than a generic prompt
       {
