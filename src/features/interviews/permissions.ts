@@ -2,9 +2,11 @@ import { db } from "@/drizzle/db"
 import { InterviewTable, JobInfoTable } from "@/drizzle/schema"
 import { getCurrentUser } from "@/services/clerk/lib/getCurrentUser"
 import { hasPermission } from "@/services/clerk/lib/hasPermission"
-import { and, count, eq, isNotNull } from "drizzle-orm"
+import { and, count, eq, isNotNull, or } from "drizzle-orm"
 
 const INTERVIEWS_LIMIT = 1
+
+const startedInterview = or(isNotNull(InterviewTable.transcript), isNotNull(InterviewTable.humeChatId))
 
 export async function canCreateInterview() {
   const { userId } = await getCurrentUser()
@@ -16,13 +18,13 @@ export async function canCreateInterview() {
   // Check if user has 1 interview permission
   if (!(await hasPermission("1_interview"))) return false
 
-  // Count how many interviews this user has started (with humeChatId)
+  // Count how many interviews this user has started (the call connected, or an old Hume interview)
   const [{ count: usedCount }] = await db
     .select({ count: count() })
     .from(InterviewTable)
     .innerJoin(JobInfoTable, eq(InterviewTable.jobInfoId, JobInfoTable.id))
     .where(
-      and(eq(JobInfoTable.userId, userId), isNotNull(InterviewTable.humeChatId))
+      and(eq(JobInfoTable.userId, userId), startedInterview)
     )
 
   // Allow if under limit
@@ -44,7 +46,7 @@ export async function getRemainingInterviews() {
     .from(InterviewTable)
     .innerJoin(JobInfoTable, eq(InterviewTable.jobInfoId, JobInfoTable.id))
     .where(
-      and(eq(JobInfoTable.userId, userId), isNotNull(InterviewTable.humeChatId))
+      and(eq(JobInfoTable.userId, userId), startedInterview)
     )
 
   return Math.max(0, INTERVIEWS_LIMIT - usedCount)

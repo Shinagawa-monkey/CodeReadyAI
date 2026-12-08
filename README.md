@@ -9,7 +9,7 @@ An AI-powered interview preparation and job application platform that helps cand
 - **📝 Job Application Tracking** - Organize and manage your job applications in one place
 - **🤖 AI-Powered Question Generation** - Generate technical interview questions tailored to your target job with difficulty levels (Easy, Medium, Hard)
 - **💬 Interactive Practice** - Answer questions and receive instant AI feedback on your responses
-- **🎙️ Voice Mock Interviews** - Conduct realistic voice-based mock interviews with AI using Hume AI's empathic voice technology
+- **🎙️ Voice Mock Interviews** - Conduct realistic voice-based mock interviews with an AI interviewer powered by the Gemini Live API
 - **📄 Resume Analysis** - Get comprehensive AI-powered feedback on your resume with ATS optimization, job match scoring, and keyword analysis
 - **🎯 Personalized Feedback** - Receive detailed feedback on writing quality, formatting, and alignment with job requirements
 
@@ -26,8 +26,8 @@ An AI-powered interview preparation and job application platform that helps cand
 ### Backend & APIs
 - **Next.js API Routes**
 - **Vercel AI SDK 5.0** for streaming AI responses
-- **Google Gemini 2.5 Flash** for text generation and analysis
-- **Hume AI** for empathic voice interactions
+- **Google Gemini 3.5 Flash-Lite** for text generation and analysis
+- **Gemini Live API** (`@google/genai`) for real-time voice interviews
 - **Clerk** for authentication and user management
 
 ### Database & ORM
@@ -88,9 +88,6 @@ NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL=/onboarding
 
 # AI Services
 GEMINI_API_KEY=your_gemini_api_key
-HUME_API_KEY=your_hume_api_key
-HUME_SECRET_KEY=your_hume_secret_key
-NEXT_PUBLIC_HUME_CONFIG_ID=your_hume_config_id
 
 # Security
 ARCJET_KEY=your_arcjet_key
@@ -148,7 +145,7 @@ codereadyai/
 │   ├── services/             # External service integrations
 │   │   ├── ai/              # AI service configurations
 │   │   ├── clerk/           # Clerk authentication
-│   │   └── hume/            # Hume AI voice integration
+│   │   └── geminiLive/      # Gemini Live voice interviews
 │   └── proxy.ts             # Next.js middleware (Clerk + Arcjet)
 ├── package.json
 ├── tsconfig.json
@@ -161,16 +158,17 @@ codereadyai/
 ### AI Question Generation
 
 Generate technical interview questions tailored to your job description with three difficulty levels:
-- Uses Google Gemini 2.5 Flash
+- Uses Google Gemini 3.5 Flash-Lite
 - Streams responses in real-time using AI SDK 5.0
 - Maintains conversation history for contextual follow-ups
 
 ### Voice Mock Interviews
 
 Conduct realistic voice-based interviews with AI:
-- Powered by Hume AI's empathic voice technology
-- Real-time conversation with emotional understanding
-- Automatic transcription and analysis
+- Powered by the Gemini Live API (`gemini-4-live`), with natural interruptions
+- The browser connects with a short-lived, single-use token, so the Gemini API key never leaves the server
+- Live transcription, saved to the database during the call
+- Interviews are capped at 9 minutes, because a Live API connection lasts about 10
 - Detailed feedback on your performance
 
 ### Resume Analysis
@@ -244,12 +242,7 @@ pnpm db:studio   # Open Drizzle Studio
 2. Create an API key
 3. Add to your `.env` as `GEMINI_API_KEY`
 
-### Hume AI (Voice Interviews)
-
-1. Sign up at [hume.ai](https://www.hume.ai)
-2. Create an EVI (Empathic Voice Interface) configuration
-3. Get your API key, secret key, and config ID
-4. Add all values to your `.env.local` file
+Voice interviews use the same `GEMINI_API_KEY` through the Gemini Live API. The Live model may need a paid (billing-enabled) Gemini API project.
 
 ### Arcjet (Security)
 
@@ -318,7 +311,6 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 - [Vercel](https://vercel.com) for Next.js and AI SDK
 - [Clerk](https://clerk.com) for authentication
-- [Hume AI](https://hume.ai) for empathic voice technology
 - [Google](https://ai.google.dev) for Gemini AI
 - [Arcjet](https://arcjet.com) for security infrastructure
 - [Neon](https://neon.tech) for serverless PostgreSQL

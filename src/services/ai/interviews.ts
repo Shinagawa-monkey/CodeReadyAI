@@ -1,25 +1,15 @@
-import { JobInfoTable } from "@/drizzle/schema"
-import { fetchChatMessages } from "../hume/lib/api"
+import { InterviewTranscriptMessage, JobInfoTable } from "@/drizzle/schema"
 import { generateText, stepCountIs } from "ai"
 import { GEMINI_MODEL, google } from "./models/google"
 
 
-export async function generateAiInterviewFeedback({ humeChatId, jobInfo, userName }: { humeChatId: string, jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "description" | "experienceLevel">, userName: string }) {
-  const messages = await fetchChatMessages(humeChatId)
-
-  const formattedMessages = messages.map((message) => { // null if it's not the message from the AI or the user
-    if (message.type !== "USER_MESSAGE" && message.type !== "AGENT_MESSAGE") {
-      return null
-    }
-
-    if (message.messageText == null) return null
-
-    return {
-      speaker: message.type === "USER_MESSAGE" ? "Interviewee" : "Interviewer",
-      text: message.messageText,
-      emptionFeatures: message.role === "USER" ? message.emotionFeatures : undefined,
-    }
-  }).filter(f => f != null)
+export async function generateAiInterviewFeedback({ transcript, jobInfo, userName }: { transcript: InterviewTranscriptMessage[], jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "description" | "experienceLevel">, userName: string }) {
+  const formattedMessages = transcript
+    .map(message => ({
+      speaker: message.isUser ? "interviewee" : "interviewer",
+      text: message.text.trim(),
+    }))
+    .filter(message => message.text.length > 0)
 
   const { text } = await generateText({
     model: google(GEMINI_MODEL),
@@ -42,8 +32,7 @@ Job Experience level: ${jobInfo.experienceLevel}
 Transcript JSON Format:
 
 speaker: "interviewee" or "interviewer"
-text: "The actual spoken text of the message"
-emotionFeatures: "An object of emotional features where the key is the emotion and the value is the intensity (0-1). This is only provided for interviewee messages."
+text: "A speech-to-text transcription of what was said out loud, so expect small transcription errors"
 
 ---
 
@@ -60,16 +49,16 @@ Feedback Categories:
    - Did they use structured and appropriate language for this job and experience level?
 
 2. **Confidence and Emotional State**
-   - Based on the provided emotional cues and speech content, how confident did the interviewee appear?
+   - Based on the wording of their answers (hedging, filler words, self-corrections), how confident did the interviewee appear?
    - Highlight any nervous or hesitant moments that may have affected the impression they gave.
 
 3. **Response Quality**
    - Did the interviewee respond with relevant, well-reasoned answers aligned with the job requirements?
    - Were answers appropriately scoped for their experience level (e.g., detail depth, use of examples)?
 
-4. **Pacing and Timing**
-   - Analyze delays between interviewer questions and interviewee responses.
-   - Point out long or unnatural pauses that may indicate uncertainty or unpreparedness.
+4. **Pacing and Conciseness**
+   - Were answers an appropriate length, or did they ramble or stop short?
+   - Point out answers that took too long to get to the point or lacked a clear structure.
 
 5. **Engagement and Interaction**
    - Did the interviewee show curiosity or ask thoughtful questions?
@@ -88,7 +77,7 @@ Feedback Categories:
 
 Additional Notes:
 
-- Reference specific moments from the transcript, including quotes and timestamps where useful. Do not return specific emotional features in your response.
+- Reference specific moments from the transcript, including quotes where useful.
 - Tailor your analysis and feedback to the specific job description and experience level provided.
 - Be clear, constructive, and actionable. The goal is to help the interviewee grow.
 - Do not include an h1 title or information about the job description in your response, just include the feedback.
