@@ -54,14 +54,35 @@ export async function POST(req: Request) {
   }
 
   // Track the resume analysis
-  await db.insert(ResumeAnalysisTable).values({
-    userId,
-    jobInfoId,
-  })
+  const [analysis] = await db
+    .insert(ResumeAnalysisTable)
+    .values({ userId, jobInfoId })
+    .returning({ id: ResumeAnalysisTable.id })
 
-  const res = await analyzeResumeForJob({ resumeFile, jobInfo })
+  // If the AI call fails, give the user their analysis back
+  let refunded = false
+  const refund = async () => {
+    if (refunded) return
+    refunded = true
+    await db
+      .delete(ResumeAnalysisTable)
+      .where(eq(ResumeAnalysisTable.id, analysis.id))
+  }
 
-  return res.toTextStreamResponse()
+  try {
+    const res = await analyzeResumeForJob({
+      resumeFile,
+      jobInfo,
+      onFailure: refund,
+    })
+    return res.toTextStreamResponse()
+  } catch (error) {
+    console.error("Resume analysis failed", error)
+    await refund()
+    return new Response("Resume analysis failed. Please try again.", {
+      status: 500,
+    })
+  }
 }
 
 async function getJobInfo(id: string, userId: string) {

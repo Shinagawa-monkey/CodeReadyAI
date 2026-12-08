@@ -1,7 +1,7 @@
 import { JobInfoTable } from "@/drizzle/schema"
 import { fetchChatMessages } from "../hume/lib/api"
 import { generateText, stepCountIs } from "ai"
-import { google } from "./models/google"
+import { GEMINI_MODEL, google } from "./models/google"
 
 
 export async function generateAiInterviewFeedback({ humeChatId, jobInfo, userName }: { humeChatId: string, jobInfo: Pick<typeof JobInfoTable.$inferSelect, "title" | "description" | "experienceLevel">, userName: string }) {
@@ -22,7 +22,7 @@ export async function generateAiInterviewFeedback({ humeChatId, jobInfo, userNam
   }).filter(f => f != null)
 
   const { text } = await generateText({
-    model: google("gemini-2.5-flash"),
+    model: google(GEMINI_MODEL),
     prompt: JSON.stringify(formattedMessages),
     stopWhen: stepCountIs(10),
     // experimental_continueSteps: true, // experimental_continueSteps has been removed, Use newer models with higher output token limits instead
